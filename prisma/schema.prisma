@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL")
+
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+  relationMode      = "prisma"
+}
+
+model Role {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(50)
+  code        String    @unique @db.VarChar(50)
+  description String?   @db.VarChar(255)
+  status      Int       @default(1) @map("status") @db.SmallInt
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  users            User[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+  @@index([status])
+  @@index([code])
+}
+
+model Permission {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(50)
+  code        String    @unique @db.VarChar(100)
+  description String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+  @@index([code])
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  username     String     @unique @db.VarChar(50)
+  nickname     String     @db.VarChar(100)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  email        String?    @unique @db.VarChar(100)
+  phone        String?    @db.VarChar(20)
+  avatar       String?    @db.VarChar(500)
+  roleId       Int?       @map("role_id")
+  status       Int        @default(1) @map("status") @db.SmallInt
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  role Role? @relation(fields: [roleId], references: [id])
+
+  @@map("users")
+  @@index([username])
+  @@index([email])
+  @@index([roleId])
+  @@index([status])
+}
+
+model Menu {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(50)
+  path      String?   @db.VarChar(200)
+  icon      String?   @db.VarChar(100)
+  component String?   @db.VarChar(200)
+  sort      Int       @default(0)
+  parentId  Int?      @map("parent_id")
+  status    Int       @default(1) @map("status") @db.SmallInt
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  parent   Menu?  @relation("MenuToMenu", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children Menu[] @relation("MenuToMenu")
+
+  @@map("menus")
+  @@index([parentId])
+  @@index([status])
+}
+
+model RolePermission {
+  id           Int      @id @default(autoincrement())
+  roleId       Int      @map("role_id")
+  permissionId Int      @map("permission_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+  @@index([roleId])
+  @@index([permissionId])
+}
